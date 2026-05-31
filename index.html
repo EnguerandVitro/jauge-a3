@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0b1220">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Jauge">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-180.png">
+<title>Jauge A3 — combien il reste ?</title>
+<style>
+  :root{
+    --bg:#0b1220; --card:#151d2e; --ink:#eef2f8; --muted:#8a99b4;
+    --ok:#3ddc84; --warn:#ffb020; --danger:#ff4d4d; --accent:#5aa9e6;
+    --line:#26324a;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    background:var(--bg);color:var(--ink);padding:16px;max-width:520px;margin:0 auto}
+  h1{font-size:18px;margin:4px 0 16px;font-weight:600;letter-spacing:.2px}
+  h1 span{color:var(--muted);font-weight:400;font-size:13px;display:block;margin-top:2px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px}
+  .gauge{text-align:center;padding:26px 18px}
+  .big{font-size:60px;font-weight:800;line-height:1;letter-spacing:-1px}
+  .big small{font-size:20px;font-weight:600;color:var(--muted);margin-left:6px}
+  .sub{color:var(--muted);margin-top:10px;font-size:14px}
+  .bar{height:14px;border-radius:8px;background:#0a0f1a;overflow:hidden;margin:18px 0 6px;border:1px solid var(--line)}
+  .bar > i{display:block;height:100%;transition:width .4s ease,background .4s ease}
+  label{display:block;font-size:13px;color:var(--muted);margin:12px 0 6px}
+  input{width:100%;padding:14px;border-radius:12px;border:1px solid var(--line);
+    background:#0a0f1a;color:var(--ink);font-size:17px;outline:none}
+  input:focus{border-color:var(--accent)}
+  button{width:100%;padding:15px;border:none;border-radius:12px;font-size:16px;font-weight:700;
+    cursor:pointer;margin-top:14px;color:#04131f}
+  .primary{background:var(--accent)}
+  .ghost{background:transparent;color:var(--muted);border:1px solid var(--line);font-weight:500}
+  .row{display:flex;gap:10px}
+  .row > div{flex:1}
+  .pill{display:inline-block;font-size:12px;padding:4px 10px;border-radius:999px;
+    background:#0a0f1a;border:1px solid var(--line);color:var(--muted)}
+  .hist{font-size:14px;border-top:1px solid var(--line);padding:12px 2px;display:flex;justify-content:space-between}
+  .hist:first-child{border-top:none}
+  .hist b{color:var(--ink)}
+  .muted{color:var(--muted)}
+  .hidden{display:none}
+  .foot{text-align:center;color:var(--muted);font-size:12px;margin-top:8px}
+</style>
+</head>
+<body>
+
+<h1>⛽ Jauge A3 8L
+  <span>Ta jauge ment. Ces chiffres, non.</span>
+</h1>
+
+<!-- ===================== AFFICHAGE PRINCIPAL ===================== -->
+<div class="card gauge">
+  <div class="big" id="kmRestants">—<small>km</small></div>
+  <div class="bar"><i id="barFill" style="width:0%"></i></div>
+  <div class="sub" id="litresRestants">Enregistre ton premier plein pour démarrer</div>
+  <div class="sub"><span class="pill" id="consoPill">conso : — L/100</span></div>
+</div>
+
+<!-- ===================== OBJECTIF AU VOLANT ===================== -->
+<div class="card" id="cardObjectif" style="border-color:var(--accent)">
+  <label>🚗 Pendant que tu conduis — un seul chiffre à surveiller</label>
+  <div style="font-size:15px;line-height:1.7">
+    Refais le plein avant&nbsp;:
+    <div style="font-size:30px;font-weight:800;margin:6px 0;color:var(--accent)" id="objCompteur">— km</div>
+    <span class="muted">au compteur kilométrique (l'odomètre marche, lui !)</span>
+    <div style="margin-top:12px" class="muted">
+      ou <b style="color:var(--ink)" id="objTrip">—</b> km au compteur <b>journalier</b>
+      (remets-le à 0 à chaque plein)
+    </div>
+  </div>
+</div>
+
+<!-- ===================== KM ACTUELS ===================== -->
+<div class="card">
+  <label>Km au compteur, maintenant</label>
+  <input id="kmActuel" type="number" inputmode="numeric" placeholder="ex: 187450" oninput="recalculer()">
+  <div class="foot">Regarde ton compteur et tape le chiffre. L'estimation se met à jour.</div>
+</div>
+
+<!-- ===================== FAIRE LE PLEIN ===================== -->
+<div class="card">
+  <button class="primary" onclick="togglePlein()">⛽ J'ai fait le plein</button>
+  <div id="formPlein" class="hidden">
+    <div class="row">
+      <div>
+        <label>Km au compteur</label>
+        <input id="pleinKm" type="number" inputmode="numeric" placeholder="187450">
+      </div>
+      <div>
+        <label>Litres mis</label>
+        <input id="pleinLitres" type="number" inputmode="decimal" placeholder="48.3">
+      </div>
+    </div>
+    <button class="primary" onclick="enregistrerPlein()">Enregistrer le plein</button>
+    <button class="ghost" onclick="togglePlein()">Annuler</button>
+  </div>
+</div>
+
+<!-- ===================== HISTORIQUE ===================== -->
+<div class="card" id="cardHist">
+  <label>Historique &amp; conso réelle</label>
+  <div id="hist"></div>
+</div>
+
+<!-- ===================== REGLAGES ===================== -->
+<div class="card">
+  <label>Réglages</label>
+  <div class="row">
+    <div>
+      <label class="muted">Réservoir (L)</label>
+      <input id="cfgCapacite" type="number" inputmode="decimal" oninput="sauverConfig()">
+    </div>
+    <div>
+      <label class="muted">Conso si pas d'historique</label>
+      <input id="cfgConso" type="number" inputmode="decimal" oninput="sauverConfig()">
+    </div>
+  </div>
+  <div class="row">
+    <div>
+      <label class="muted">Alerte rouge sous (km)</label>
+      <input id="cfgSeuil" type="number" inputmode="numeric" oninput="sauverConfig()">
+    </div>
+  </div>
+  <button class="ghost" onclick="resetTout()">Tout effacer</button>
+</div>
+
+<div class="foot">Audi A3 8L 1.6 essence • réservoir d'origine ≈ 55 L<br>Données stockées sur ce téléphone uniquement.</div>
+
+<script>
+// ============================================================
+//  STOCKAGE  —  une seule source de vérité : la liste des pleins
+// ============================================================
+const DB_KEY = 'jaugeA3';
+const defaults = { capacite:55, consoFallback:7.5, seuil:80, pleins:[] };
+
+function charger(){
+  try { return Object.assign({}, defaults, JSON.parse(localStorage.getItem(DB_KEY)) || {}); }
+  catch(e){ return Object.assign({}, defaults); }
+}
+function sauver(db){ localStorage.setItem(DB_KEY, JSON.stringify(db)); }
+
+let db = charger();
+
+// ============================================================
+//  CONSO MESURÉE  —  on N'INVENTE PAS la conso, on la mesure
+//  Entre deux pleins : litres remis ÷ km parcourus × 100.
+//  (réservoir reparti plein à chaque fois → ce qu'on remet = ce qu'on a brûlé)
+// ============================================================
+function consoMoyenne(){
+  const p = db.pleins;
+  if (p.length < 2) return null;           // pas encore assez de données
+  let litres = 0, km = 0;
+  for (let i = 1; i < p.length; i++){
+    const dkm = p[i].km - p[i-1].km;
+    if (dkm > 0){ km += dkm; litres += p[i].litres; }
+  }
+  return km > 0 ? (litres / km) * 100 : null;
+}
+
+// ============================================================
+//  ⚙️  LE CERVEAU  —  à écrire par Enguerand  (voir explications dans le chat)
+//
+//  But : à partir du dernier plein et du km actuel, dire combien
+//  d'essence il reste et sur combien de km.
+//
+//  Reçoit :
+//    dernierPlein : { km, litres, date }  — le plein le plus récent
+//    kmActuel     : nombre (compteur en ce moment)
+//    conso        : L/100 à utiliser (mesurée, ou fallback réglages)
+//    capacite     : taille du réservoir (L)
+//
+//  Doit retourner un objet :
+//    { litresRestants, kmRestants }
+//
+//  Indices :
+//    - km parcourus depuis le plein = kmActuel - dernierPlein.km
+//    - essence brûlée (L) = kmParcourus * conso / 100
+//    - on est repartis réservoir PLEIN → litresRestants = capacite - brûlée
+//    - km restants = litresRestants / conso * 100
+//    - garde-fou : ne jamais renvoyer de négatif (Math.max(0, ...))
+// ============================================================
+function estimerCarburant(dernierPlein, kmActuel, conso, capacite){
+  // --- VERSION PRUDENTE : on sous-estime toujours, pour ne JAMAIS tomber en panne ---
+  // 1) réserve cachée : on fait comme si le réservoir faisait 5 L de moins (filet de sécurité)
+  const capaciteUtile = Math.max(0, capacite - 5);
+  // 2) conso majorée de 10 % : ville/hiver/clim font boire plus que la moyenne
+  const consoSecu = conso * 1.1;
+
+  const kmParcourus    = Math.max(0, kmActuel - dernierPlein.km);
+  const litresBrules   = kmParcourus * consoSecu / 100;
+  const litresRestants = Math.max(0, capaciteUtile - litresBrules);
+  const kmRestants     = consoSecu > 0 ? litresRestants / consoSecu * 100 : 0;
+  return { litresRestants, kmRestants };
+}
+
+// ============================================================
+//  AFFICHAGE  —  appelle ton cerveau et peint l'écran
+// ============================================================
+function recalculer(){
+  const conso = consoMoyenne() || db.consoFallback;
+  document.getElementById('consoPill').textContent =
+    'conso : ' + conso.toFixed(1) + ' L/100' + (consoMoyenne() ? ' (mesurée)' : ' (estimée)');
+
+  const dernier = db.pleins[db.pleins.length - 1];
+
+  // --- Objectif "au volant" : le km où on passe au rouge (seuil) ---
+  // Mêmes maths prudentes que estimerCarburant, mais résolues à l'envers.
+  if (dernier){
+    const r0 = estimerCarburant(dernier, dernier.km, conso, db.capacite); // autonomie max au plein
+    const tripRefuel = Math.max(0, Math.round(r0.kmRestants - db.seuil));  // km de trip avant le rouge
+    document.getElementById('objCompteur').textContent =
+      (dernier.km + tripRefuel).toLocaleString('fr-FR') + ' km';
+    document.getElementById('objTrip').textContent = tripRefuel.toLocaleString('fr-FR');
+    document.getElementById('cardObjectif').style.display = '';
+  } else {
+    document.getElementById('cardObjectif').style.display = 'none';
+  }
+
+  const kmActuel = parseFloat(document.getElementById('kmActuel').value);
+
+  if (!dernier || isNaN(kmActuel)){
+    document.getElementById('kmRestants').innerHTML = '—<small>km</small>';
+    document.getElementById('barFill').style.width = '0%';
+    return;
+  }
+
+  const { litresRestants, kmRestants } = estimerCarburant(dernier, kmActuel, conso, db.capacite);
+
+  // grand chiffre
+  document.getElementById('kmRestants').innerHTML =
+    Math.round(kmRestants) + '<small>km</small>';
+  document.getElementById('litresRestants').textContent =
+    '≈ ' + litresRestants.toFixed(1) + ' L dans le réservoir';
+
+  // barre + couleur (vert / orange / rouge)
+  const pct = Math.max(0, Math.min(100, (litresRestants / db.capacite) * 100));
+  const bar = document.getElementById('barFill');
+  bar.style.width = pct + '%';
+  let couleur = 'var(--ok)';
+  if (kmRestants <= db.seuil) couleur = 'var(--danger)';
+  else if (kmRestants <= db.seuil * 2) couleur = 'var(--warn)';
+  bar.style.background = couleur;
+  document.getElementById('kmRestants').style.color =
+    (kmRestants <= db.seuil) ? 'var(--danger)' : 'var(--ink)';
+}
+
+function rendreHistorique(){
+  const el = document.getElementById('hist');
+  if (!db.pleins.length){ el.innerHTML = '<div class="muted" style="padding:8px 2px">Aucun plein enregistré.</div>'; return; }
+  let html = '';
+  for (let i = db.pleins.length - 1; i >= 0; i--){
+    const p = db.pleins[i];
+    let conso = '';
+    if (i > 0){
+      const dkm = p.km - db.pleins[i-1].km;
+      if (dkm > 0) conso = '<span class="muted"> · ' + ((p.litres/dkm)*100).toFixed(1) + ' L/100</span>';
+    }
+    html += '<div class="hist"><span>' + p.km.toLocaleString('fr-FR') + ' km' + conso +
+            '</span><b>' + p.litres + ' L</b></div>';
+  }
+  el.innerHTML = html;
+}
+
+// ============================================================
+//  ACTIONS
+// ============================================================
+function togglePlein(){
+  const f = document.getElementById('formPlein');
+  f.classList.toggle('hidden');
+  if (!f.classList.contains('hidden')){
+    const last = db.pleins[db.pleins.length - 1];
+    document.getElementById('pleinKm').value = '';
+    document.getElementById('pleinLitres').value = '';
+  }
+}
+
+function enregistrerPlein(){
+  const km = parseFloat(document.getElementById('pleinKm').value);
+  const litres = parseFloat(document.getElementById('pleinLitres').value);
+  if (isNaN(km) || isNaN(litres) || litres <= 0){ alert('Entre le km et les litres.'); return; }
+  const last = db.pleins[db.pleins.length - 1];
+  if (last && km < last.km){ alert('Le km doit être ≥ au dernier plein (' + last.km + ').'); return; }
+  db.pleins.push({ km, litres, date: new Date().toISOString().slice(0,10) });
+  sauver(db);
+  document.getElementById('kmActuel').value = km;   // au plein, km actuel = km du plein
+  togglePlein();
+  rendreHistorique();
+  recalculer();
+}
+
+function sauverConfig(){
+  db.capacite = parseFloat(document.getElementById('cfgCapacite').value) || defaults.capacite;
+  db.consoFallback = parseFloat(document.getElementById('cfgConso').value) || defaults.consoFallback;
+  db.seuil = parseFloat(document.getElementById('cfgSeuil').value) || defaults.seuil;
+  sauver(db);
+  recalculer();
+}
+
+function resetTout(){
+  if (!confirm('Effacer tous les pleins et réglages ?')) return;
+  localStorage.removeItem(DB_KEY);
+  db = charger();
+  init();
+}
+
+// ============================================================
+//  INIT
+// ============================================================
+function init(){
+  document.getElementById('cfgCapacite').value = db.capacite;
+  document.getElementById('cfgConso').value = db.consoFallback;
+  document.getElementById('cfgSeuil').value = db.seuil;
+  const last = db.pleins[db.pleins.length - 1];
+  if (last) document.getElementById('kmActuel').value = last.km;
+  rendreHistorique();
+  recalculer();
+}
+init();
+
+// --- Service worker : rend l'app autonome / hors-ligne une fois chargée ---
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
